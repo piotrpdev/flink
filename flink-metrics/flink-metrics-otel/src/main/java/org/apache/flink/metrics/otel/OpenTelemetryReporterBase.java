@@ -24,7 +24,7 @@ import org.apache.flink.metrics.reporter.MetricReporter;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.metrics.export.MetricExporter;
 import io.opentelemetry.sdk.resources.Resource;
-import io.opentelemetry.semconv.resource.attributes.ResourceAttributes;
+import io.opentelemetry.semconv.ServiceAttributes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +48,7 @@ public abstract class OpenTelemetryReporterBase {
                     resource.merge(
                             Resource.create(
                                     Attributes.of(
-                                            ResourceAttributes.SERVICE_NAME,
+                                            ServiceAttributes.SERVICE_NAME,
                                             metricConfig.getString(
                                                     OpenTelemetryReporterOptions.SERVICE_NAME.key(),
                                                     OpenTelemetryReporterOptions.SERVICE_NAME
@@ -59,7 +59,7 @@ public abstract class OpenTelemetryReporterBase {
                     resource.merge(
                             Resource.create(
                                     Attributes.of(
-                                            ResourceAttributes.SERVICE_VERSION,
+                                            ServiceAttributes.SERVICE_VERSION,
                                             metricConfig.getString(
                                                     OpenTelemetryReporterOptions.SERVICE_VERSION
                                                             .key(),

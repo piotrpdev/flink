@@ -37,11 +37,13 @@ import io.opentelemetry.exporter.otlp.metrics.OtlpGrpcMetricExporterBuilder;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.metrics.export.MetricExporter;
-import io.opentelemetry.sdk.metrics.internal.export.MetricProducer;
+import io.opentelemetry.sdk.metrics.export.MetricProducer;
+import io.opentelemetry.sdk.resources.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nullable;
+import javax.annotation.ParametersAreNonnullByDefault;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -185,7 +187,8 @@ public class OpenTelemetryMetricReporter extends OpenTelemetryReporterBase
      * @return The collection of metrics
      */
     @Override
-    public synchronized Collection<MetricData> collectAllMetrics() {
+    @ParametersAreNonnullByDefault
+    public synchronized Collection<MetricData> produce(Resource resource) {
         long currentTimeNanos = getCurrentTimeNanos();
         List<MetricData> data = new ArrayList<>();
         OpenTelemetryMetricAdapter.CollectionMetadata collectionMetadata =
@@ -244,7 +247,7 @@ public class OpenTelemetryMetricReporter extends OpenTelemetryReporterBase
 
     @Override
     public void report() {
-        Collection<MetricData> metricData = collectAllMetrics();
+        Collection<MetricData> metricData = produce(resource);
         try {
             lastResult = exporter.export(metricData);
             lastResult.whenComplete(
