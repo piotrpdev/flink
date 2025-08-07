@@ -23,8 +23,6 @@ import org.apache.flink.core.fs.RefCountedFileWithStream;
 import org.apache.flink.util.IOUtils;
 import org.apache.flink.util.MathUtils;
 
-import com.amazonaws.services.s3.model.PutObjectResult;
-import com.amazonaws.services.s3.model.UploadPartResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -145,14 +143,14 @@ class RecoverableMultiPartUploadImplTest {
 
     private static void assertThatHasMultiPartUploadWithPart(
             StubMultiPartUploader actual, byte[] content, int partNo) {
-        TestUploadPartResult expectedCompletePart =
-                createUploadPartResult(TEST_OBJECT_NAME, partNo, content);
+        TestUploadPartResponse expectedCompletePart =
+                createUploadPartResponse(TEST_OBJECT_NAME, partNo, content);
 
         assertThat(actual.getCompletePartsUploaded()).contains(expectedCompletePart);
     }
 
     private static void assertThatHasUploadedObject(StubMultiPartUploader actual, byte[] content) {
-        TestPutObjectResult expectedIncompletePart =
+        TestPutObjectResponse expectedIncompletePart =
                 createPutObjectResult(TEST_OBJECT_NAME, content);
 
         assertThat(actual.getIncompletePartsUploaded()).contains(expectedIncompletePart);
@@ -201,20 +199,22 @@ class RecoverableMultiPartUploadImplTest {
                 (long) incompletePart.length);
     }
 
-    private static RecoverableMultiPartUploadImplTest.TestPutObjectResult createPutObjectResult(
+    private static RecoverableMultiPartUploadImplTest.TestPutObjectResponse createPutObjectResult(
             String key, byte[] content) {
-        final RecoverableMultiPartUploadImplTest.TestPutObjectResult result =
-                new RecoverableMultiPartUploadImplTest.TestPutObjectResult();
-        result.setETag(createETag(key, -1));
+        final RecoverableMultiPartUploadImplTest.TestPutObjectResponse result =
+                new RecoverableMultiPartUploadImplTest.TestPutObjectResponse();
+        PutObjectResponse putObjectResponse = PutObjectResponse.builder().eTag(createETag(key, -1)).build();
+        result.setPutObjectResponse(putObjectResponse);
         result.setContent(content);
         return result;
     }
 
-    private static RecoverableMultiPartUploadImplTest.TestUploadPartResult createUploadPartResult(
+    private static RecoverableMultiPartUploadImplTest.TestUploadPartResponse createUploadPartResponse(
             String key, int number, byte[] payload) {
-        final RecoverableMultiPartUploadImplTest.TestUploadPartResult result =
-                new RecoverableMultiPartUploadImplTest.TestUploadPartResult();
-        result.setETag(createETag(key, number));
+        final RecoverableMultiPartUploadImplTest.TestUploadPartResponse result =
+                new RecoverableMultiPartUploadImplTest.TestUploadPartResponse();
+        UploadPartResponse uploadPartResponse = UploadPartResponse.builder().eTag(createETag(key, number)).build();
+        result.setUploadPartResponse(uploadPartResponse);
         result.setPartNumber(number);
         result.setContent(payload);
         return result;
@@ -280,16 +280,16 @@ class RecoverableMultiPartUploadImplTest {
      */
     private static class StubMultiPartUploader implements S3AccessHelper {
 
-        private final List<RecoverableMultiPartUploadImplTest.TestUploadPartResult>
+        private final List<RecoverableMultiPartUploadImplTest.TestUploadPartResponse>
                 completePartsUploaded = new ArrayList<>();
-        private final List<RecoverableMultiPartUploadImplTest.TestPutObjectResult>
+        private final List<RecoverableMultiPartUploadImplTest.TestPutObjectResponse>
                 incompletePartsUploaded = new ArrayList<>();
 
-        List<RecoverableMultiPartUploadImplTest.TestUploadPartResult> getCompletePartsUploaded() {
+        List<RecoverableMultiPartUploadImplTest.TestUploadPartResponse> getCompletePartsUploaded() {
             return completePartsUploaded;
         }
 
-        List<RecoverableMultiPartUploadImplTest.TestPutObjectResult> getIncompletePartsUploaded() {
+        List<RecoverableMultiPartUploadImplTest.TestPutObjectResponse> getIncompletePartsUploaded() {
             return incompletePartsUploaded;
         }
 
@@ -304,7 +304,7 @@ class RecoverableMultiPartUploadImplTest {
                 throws IOException {
             final byte[] content =
                     getFileContentBytes(inputFile, MathUtils.checkedDownCast(length));
-            return storeAndGetUploadPartResult(key, partNumber, content);
+            return storeAndGetUploadPartResponse(key, partNumber, content);
         }
 
         @Override
@@ -346,68 +346,35 @@ class RecoverableMultiPartUploadImplTest {
             return content;
         }
 
-        private RecoverableMultiPartUploadImplTest.TestUploadPartResult storeAndGetUploadPartResult(
+        private UploadPartResponse storeAndGetUploadPartResponse(
                 String key, int number, byte[] payload) {
-            final RecoverableMultiPartUploadImplTest.TestUploadPartResult result =
-                    createUploadPartResult(key, number, payload);
+            final RecoverableMultiPartUploadImplTest.TestUploadPartResponse result =
+                    createUploadPartResponse(key, number, payload);
             completePartsUploaded.add(result);
-            return result;
+            return result.getUploadPartResponse();
         }
 
-        private RecoverableMultiPartUploadImplTest.TestPutObjectResult storeAndGetPutObjectResult(
+        private PutObjectResponse storeAndGetPutObjectResult(
                 String key, byte[] payload) {
-            final RecoverableMultiPartUploadImplTest.TestPutObjectResult result =
+            final RecoverableMultiPartUploadImplTest.TestPutObjectResponse result =
                     createPutObjectResult(key, payload);
             incompletePartsUploaded.add(result);
-            return result;
+            return result.putObjectResponse;
         }
     }
 
-    /** A {@link PutObjectResult} that also contains the actual content of the uploaded part. */
-    private static class TestPutObjectResult extends PutObjectResult {
-        private static final long serialVersionUID = 1L;
-
+    /** A {@link PutObjectResponse} that also contains the actual content of the uploaded part. */
+    private static class TestPutObjectResponse {
+        private PutObjectResponse putObjectResponse;
         private byte[] content;
 
-        void setContent(byte[] payload) {
-            this.content = payload;
+        void setPutObjectResponse(PutObjectResponse putObjectResponse) {
+            this.putObjectResponse = putObjectResponse;
         }
 
-        public byte[] getContent() {
-            return content;
+        public PutObjectResponse getPutObjectResponse() {
+            return putObjectResponse;
         }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (o == null || getClass() != o.getClass()) {
-                return false;
-            }
-
-            final TestPutObjectResult that = (TestPutObjectResult) o;
-            // we ignore the etag as it contains randomness
-            return Arrays.equals(getContent(), that.getContent());
-        }
-
-        @Override
-        public int hashCode() {
-            return Arrays.hashCode(getContent());
-        }
-
-        @Override
-        public String toString() {
-            return '{' + " eTag=" + getETag() + ", payload=" + Arrays.toString(content) + '}';
-        }
-    }
-
-    /** A {@link UploadPartResult} that also contains the actual content of the uploaded part. */
-    private static class TestUploadPartResult extends UploadPartResult {
-
-        private static final long serialVersionUID = 1L;
-
-        private byte[] content;
 
         void setContent(byte[] content) {
             this.content = content;
@@ -426,22 +393,77 @@ class RecoverableMultiPartUploadImplTest {
                 return false;
             }
 
-            final TestUploadPartResult that = (TestUploadPartResult) o;
-            return getETag().equals(that.getETag())
+            final TestPutObjectResponse that = (TestPutObjectResponse) o;
+            // we ignore the etag as it contains randomness
+            return Arrays.equals(getContent(), that.getContent());
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(getContent());
+        }
+
+        @Override
+        public String toString() {
+            return '{' + " eTag=" + putObjectResponse.eTag() + ", payload=" + Arrays.toString(content) + '}';
+        }
+    }
+
+    /** A {@link UploadPartResponse} that also contains the actual content of the uploaded part. */
+    private static class TestUploadPartResponse {
+        private UploadPartResponse uploadPartResponse;
+        private int partNumber;
+        private byte[] content;
+
+        void setUploadPartResponse(UploadPartResponse uploadPartResponse) {
+            this.uploadPartResponse = uploadPartResponse;
+        }
+
+        public UploadPartResponse getUploadPartResponse() {
+            return uploadPartResponse;
+        }
+
+        void setPartNumber(int partNumber) {
+            this.partNumber = partNumber;
+        }
+
+        public int getPartNumber() {
+            return partNumber;
+        }
+
+        void setContent(byte[] content) {
+            this.content = content;
+        }
+
+        public byte[] getContent() {
+            return content;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (o == null || getClass() != o.getClass()) {
+                return false;
+            }
+
+            final TestUploadPartResponse that = (TestUploadPartResponse) o;
+            return uploadPartResponse.eTag().equals(that.uploadPartResponse.eTag())
                     && getPartNumber() == that.getPartNumber()
                     && Arrays.equals(content, that.content);
         }
 
         @Override
         public int hashCode() {
-            return 31 * Objects.hash(getETag(), getPartNumber()) + Arrays.hashCode(getContent());
+            return 31 * Objects.hash(uploadPartResponse.eTag(), getPartNumber()) + Arrays.hashCode(getContent());
         }
 
         @Override
         public String toString() {
             return '{'
                     + "etag="
-                    + getETag()
+                    + uploadPartResponse.eTag()
                     + ", partNo="
                     + getPartNumber()
                     + ", content="
