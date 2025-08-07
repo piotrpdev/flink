@@ -18,7 +18,6 @@
 
 package org.apache.flink.fs.s3.common.writer;
 
-import com.amazonaws.services.s3.model.PartETag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.model.CompletedPart;
 
@@ -103,7 +102,7 @@ class S3RecoverableSerializerTest {
 
     private static S3Recoverable createTestS3Recoverable(
             boolean withIncompletePart, int... partNumbers) {
-        List<PartETag> etags = new ArrayList<>();
+        List<CompletedPart> etags = new ArrayList<>();
         for (int i : partNumbers) {
             etags.add(createEtag(i));
         }
@@ -121,7 +120,7 @@ class S3RecoverableSerializerTest {
         }
     }
 
-    private static PartETag createEtag(int partNumber) {
-        return new PartETag(partNumber, ETAG_PREFIX + partNumber);
+    private static CompletedPart createEtag(int partNumber) {
+        return CompletedPart.builder().partNumber(partNumber).eTag(ETAG_PREFIX + partNumber).build();
     }
 }
