@@ -20,6 +20,7 @@ package org.apache.flink.fs.s3.common.writer;
 
 import com.amazonaws.services.s3.model.PartETag;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -94,8 +95,8 @@ class S3RecoverableSerializerTest {
                 .isEqualTo(expectedRecoverable.incompleteObjectName());
         assertThat(actualRecoverable.incompleteObjectLength())
                 .isEqualTo(expectedRecoverable.incompleteObjectLength());
-        assertThat(actualRecoverable.parts().stream().map(PartETag::getETag).toArray())
-                .isEqualTo(expectedRecoverable.parts().stream().map(PartETag::getETag).toArray());
+        assertThat(actualRecoverable.parts().stream().map(CompletedPart::eTag).toArray())
+                .isEqualTo(expectedRecoverable.parts().stream().map(CompletedPart::eTag).toArray());
     }
 
     // --------------------------------- Test Utils ---------------------------------
